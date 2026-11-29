@@ -11,7 +11,8 @@
 import { termAt } from './jeolgi.js';
 import { sunPosition, daylight } from './sun.js';
 import { speedAt, warmthAt, virtualTime } from './season.js';
-import { loadPan, poseAt } from './pan.js';
+import { loadPan, poseAt, centerPasses, passesAt } from './pan.js';
+import { loadPalette } from './palette.js';
 import * as obang from './looks/obang.js';
 import * as angbu from './looks/angbu.js';
 import * as non from './looks/non.js';
@@ -48,11 +49,13 @@ resize();
 
 let pan = null;
 let status = '판을 불러오는 중';
-loadPan().then((p) => { pan = p; status = ''; }).catch(() => { status = '판을 불러오지 못했습니다. 새로고침해 주세요.'; });
+let passes = [];
+loadPalette();
+loadPan().then((p) => { pan = p; passes = centerPasses(p); status = ''; }).catch(() => { status = '판을 불러오지 못했습니다. 새로고침해 주세요.'; });
 
 const memory = {}; // 그림이 프레임 사이에 기억할 것(잔상, 발자국 등)
 let fontsReady = false;
-Promise.all(['SongMyung', 'GowunBatang', '700 16px GowunBatang', 'Hahmlet', '600 16px Hahmlet', 'Hanja300', 'Hanja500', 'Hanja900']
+Promise.all(['SongMyung', 'GowunBatang', '700 16px GowunBatang', 'Hahmlet', '600 16px Hahmlet', 'Hanja300', 'Hanja500', 'Hanja900', '700 16px Hanja700']
   .map((n) => document.fonts.load(n.includes(' ') ? n : `16px ${n}`, '절기節')))
   .catch(() => {}).finally(() => { fontsReady = true; });
 
@@ -65,10 +68,12 @@ function frame() {
     sun, light: daylight(sun.alt),
     warmth: warmthAt(now), speed: speedAt(now),
     status, fontsReady, tNow: performance.now(),
-    people: null, segment: null, extent: 1,
+    people: null, segment: null, extent: 1, passes: { count: 0, since: Infinity },
   };
   if (pan) {
-    const pose = poseAt(pan, virtualTime(now));
+    const v = virtualTime(now);
+    const pose = poseAt(pan, v);
+    f.passes = passesAt(pan, passes, v);
     f.people = pose.people; f.segment = pose.segment; f.extent = pan.extent;
   }
   look.draw(ctx, f, memory);

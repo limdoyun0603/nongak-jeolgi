@@ -156,3 +156,30 @@ export function poseAt(pan, v) {
   const seg = pan.seq[lo];
   return { people: frameAt(seg, pos - seg.start), segment: seg, position: pos };
 }
+
+// 가운데 지나기: 상쇠(첫 사람)가 판 한가운데를 지나는 순간들(한 바퀴 안의 위치, ms).
+// 반지름 rIn 안으로 들어오면 한 번, rOut 밖으로 나가야 다음 번을 센다. 판 좌표 단위.
+export function centerPasses(pan, { lead = 0, rIn = 15, rOut = 40, step = 20 } = {}) {
+  const out = [];
+  let armed = Math.hypot(...poseAt(pan, -step).people[lead].slice(0, 2)) > rOut;
+  for (let v = 0; v < pan.length; v += step) {
+    const p = poseAt(pan, v).people[lead];
+    const d = Math.hypot(p[0], p[1]);
+    if (armed && d < rIn) { out.push(v); armed = false; }
+    if (d > rOut) armed = true;
+  }
+  return out;
+}
+
+// 가상 시간 v까지 가운데를 몇 번 지났는지, 마지막으로 지난 뒤 얼마나 됐는지.
+// 접속한 시각과 관계없이 모두 같은 값을 본다.
+export function passesAt(pan, passes, v) {
+  if (!passes.length) return { count: 0, since: Infinity };
+  const loop = Math.floor(v / pan.length);
+  const pos = v - loop * pan.length;
+  let k = 0;
+  while (k < passes.length && passes[k] <= pos) k++;
+  const count = loop * passes.length + k;
+  const last = k > 0 ? loop * pan.length + passes[k - 1] : (loop - 1) * pan.length + passes[passes.length - 1];
+  return { count, since: v - last };
+}
